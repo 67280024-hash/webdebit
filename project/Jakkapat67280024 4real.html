@@ -209,5 +209,59 @@ requestAnimationFrame(function draw(now){
   requestAnimationFrame(draw);
 });
 </script>
+<style>
+#snd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);
+  font:700 16px/1 'Mali',sans-serif;color:#ffd6e4;background:#2a0a16;border:1px solid #ff4f8b;border-radius:99px;padding:10px 18px;white-space:nowrap;cursor:pointer}
+</style>
+<button id="snd" type="button">แตะเพื่อฟังเพลง ♪</button>
+<script>
+// เพลงกล่องดนตรีคริสต์มาส สร้างเสียงในเบราว์เซอร์ ไม่ต้องใช้ไฟล์เพลง
+(() => {
+  const AC = window.AudioContext || window.webkitAudioContext, btn = document.getElementById('snd');
+  if (!AC) { btn.remove(); return; }
+  const ac = new AC(), out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination);
+  const E = .22; // ความยาวหนึ่งจังหวะ (วินาที)
+  // เลขโน้ตแบบ MIDI, 0 = เว้น, ห้องละ 8 จังหวะ
+  const mel = [ // Jingle Bells (ท่อนฮุก)
+    76,0,76,0,76,0,0,0,  76,0,76,0,76,0,0,0,  76,0,79,0,72,0,0,74,  76,0,0,0,0,0,0,0,
+    77,0,77,0,77,0,0,77, 77,0,76,0,76,0,76,76, 76,0,74,0,74,0,76,0, 74,0,0,0,79,0,0,0,
+    76,0,76,0,76,0,0,0,  76,0,76,0,76,0,0,0,  76,0,79,0,72,0,0,74,  76,0,0,0,0,0,0,0,
+    77,0,77,0,77,0,0,77, 77,0,76,0,76,0,76,76, 79,0,79,0,77,0,74,0, 72,0,0,0,0,0,0,0];
+  const bass = [48,48,48,48,41,48,50,43, 48,48,48,48,41,48,43,48];
+  const tone = (m, t, vol, dur) => {
+    for (const [mult, v] of [[1,1],[3,.12]]) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = 440 * 2 ** ((m-69)/12) * mult;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol*v, t+.01);
+      g.gain.exponentialRampToValueAtTime(.001, t+dur/mult);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t+dur);
+    }
+  };
+  let i = 0, next = 0, off = false;
+  setInterval(() => {
+    if (ac.state !== 'running') return;
+    if (next < ac.currentTime) next = ac.currentTime + .05;
+    while (next < ac.currentTime + 1.2) {
+      const n = i % mel.length, root = bass[Math.floor(n/8) % bass.length];
+      if (mel[n]) tone(mel[n], next, .22, 1.4);
+      if (n % 2 === 0) tone(root + [12,19,24,19][(n%8)/2], next, .08, .9);
+      i++; next += E;
+    }
+  }, 200);
+  const label = () => btn.textContent = ac.state === 'running' && !off ? 'ปิดเพลง' : 'แตะเพื่อฟังเพลง ♪';
+  ac.onstatechange = label;
+  const unlock = e => { if (e.target !== btn && !off && ac.state !== 'running') ac.resume(); };
+  addEventListener('click', unlock);
+  addEventListener('pointerup', unlock);
+  addEventListener('keydown', unlock);
+  btn.onclick = () => {
+    off = ac.state === 'running' && !off;
+    (off ? ac.suspend() : ac.resume()).then(label);
+  };
+  ac.resume(); // บางเบราว์เซอร์อนุญาตให้เล่นทันที
+  label();
+})();
+</script>
 </body>
 </html>
